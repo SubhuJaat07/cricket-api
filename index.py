@@ -1,7 +1,6 @@
 import random
 import requests
 from bs4 import BeautifulSoup as bs
-from markupsafe import escape
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from datetime import datetime
@@ -38,144 +37,69 @@ def hello():
     return jsonify({'Code': 200, 'message': 'Python - Free Cricket Score API - JSON'})
 
 
+def match_date_text(soup):
+    tag = soup.find('span', itemprop='startDate')
+    try:
+        stamp = datetime.fromisoformat(tag['content'].replace('Z', '+00:00'))
+    except (KeyError, TypeError, ValueError):
+        return 'Match Stats will Update Soon'
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=pytz.UTC)
+    return stamp.astimezone(pytz.timezone('Asia/Kolkata')).strftime(
+        "Date: %Y-%m-%d - Time: %I:%M:%S %p (Indian Local Time)")
+
+
 @app.route('/score', methods=['GET'])
 def score():
-    get_id = request.args.get('id')
-    id = escape(get_id)
+    id = (request.args.get('id') or '').strip()
     if id:
-        session_object = requests.Session()
-        r = session_object.get(
-            'https://www.cricbuzz.com/live-cricket-scores/' + id, headers=headers)
-        soup = bs(r.content, 'lxml')
         try:
-            update = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-100 cb-min-stts cb-text-complete"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-100 cb-min-stts cb-text-complete"}) else 'Match Stats will Update Soon'
-            process = soup.find_all(
-                "div", attrs={"class": "cb-text-inprogress"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-text-inprogress"}) else 'Match Stats will Update Soon'
-            noresult = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-100 cb-font-18 cb-toss-sts cb-text-abandon"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-100 cb-font-18 cb-toss-sts cb-text-abandon"}) else 'Match Stats will Update Soon'
-            stumps = soup.find_all(
-                "div", attrs={"class": "cb-text-stumps"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-text-stumps"}) else 'Match Stats will Update Soon'
-            lunch = soup.find_all(
-                "div", attrs={"class": "cb-text-lunch"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-text-lunch"}) else 'Match Stats will Update Soon'
-            inningsbreak = soup.find_all(
-                "div", attrs={"class": "cb-text-inningsbreak"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-text-inningsbreak"}) else 'Match Stats will Update Soon'
-            tea = soup.find_all("div", attrs={"class": "cb-text-tea"})[0].text.strip() if soup.find(
-                "div", attrs={"class": "cb-text-tea"}) else 'Match Stats will Update Soon'
-            rain_break = soup.find_all("div", attrs={"class": "cb-text-rain"})[0].text.strip(
-            ) if soup.find("div", attrs={"class": "cb-text-rain"}) else 'Match Stats will Update Soon'
-            wet_outfield = soup.find_all("div", attrs={"class": "cb-text-wetoutfield"})[0].text.strip(
-            ) if soup.find("div", attrs={"class": "cb-text-wetoutfield"}) else 'Match Stats will Update Soon'
-            match_date_element = soup.find('span', itemprop='startDate')
-            if match_date_element:
-                match_time = match_date_element.get('content')
-                new_dt = match_time.split('+')[0]
-                utc_time = datetime.strptime(new_dt, "%Y-%m-%dT%H:%M:%S")
-                utc_time_utc = utc_time.replace(tzinfo=pytz.UTC)
-                target_timezone = pytz.timezone("Asia/Kolkata")
-                local_time = utc_time_utc.astimezone(target_timezone)
-                formatted_local_time = local_time.strftime(
-                    "Date: %Y-%m-%d - Time: %I:%M:%S %p (Indian Local Time)")
-                match_date = formatted_local_time
-            else:
-                match_date = 'Match Stats will Update Soon'
-            live_score = soup.find(
-                "span", attrs={"class": "cb-font-20 text-bold"}).text.strip() if soup.find("span", attrs={"class": "cb-font-20 text-bold"}) else 'Data Not Found'
-            title = soup.find(
-                "h1", attrs={"class": "cb-nav-hdr cb-font-18 line-ht24"}).text.strip().replace(", Commentary", "") if soup.find("h1", attrs={"class": "cb-nav-hdr cb-font-18 line-ht24"}) else 'Data Not Found'
-            run_rate = soup.find_all(
-                "span", attrs={"class": "cb-font-12 cb-text-gray"})[0].text.strip().replace("CRR:\u00a0", "") if soup.find_all("span", attrs={"class": "cb-font-12 cb-text-gray"}) else 'Data Not Found'
-            batter_one = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-50"})[1].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-50"}) else 'Data Not Found'
-            batter_two = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-50"})[2].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-50"}) else 'Data Not Found'
-            batter_one_run = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-10 ab text-right"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 ab text-right"}) else 'Data Not Found'
-            batter_two_run = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-10 ab text-right"})[2].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 ab text-right"}) else 'Data Not Found'
-            batter_one_ball = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-10 ab text-right"})[1].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 ab text-right"}) else 'Data Not Found'
-            batter_two_ball = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-10 ab text-right"})[3].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 ab text-right"}) else 'Data Not Found'
-            batter_one_sr = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-14 ab text-right"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-14 ab text-right"}) else 'Data Not Found'
-            batter_two_sr = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-14 ab text-right"})[1].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-14 ab text-right"}) else 'Data Not Found'
-            bowler_one = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-50"})[4].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-50"}) else 'Data Not Found'
-            bowler_two = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-50"})[5].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-50"}) else 'Data Not Found'
-            bowler_one_over = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-10 text-right"})[4].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 text-right"}) else 'Data Not Found'
-            bowler_two_over = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-10 text-right"})[6].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 text-right"}) else 'Data Not Found'
-            bowler_one_run = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-10 text-right"})[5].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 text-right"}) else 'Data Not Found'
-            bowler_two_run = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-10 text-right"})[7].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 text-right"}) else 'Data Not Found'
-            bowler_one_eco = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-14 text-right"})[2].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 ab text-right"}) else 'Data Not Found'
-            bowler_two_eco = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-14 text-right"})[3].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-10 ab text-right"}) else 'Data Not Found'
-            bowler_one_wicket = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-8 text-right"})[5].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-8 text-right"}) else 'Data Not Found'
-            bowler_two_wicket = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-8 text-right"})[7].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-8 text-right"}) else 'Data Not Found'
-        except IndexError:
-            update = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-100 cb-min-stts cb-text-complete"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-100 cb-min-stts cb-text-complete"}) else 'Match Stats will Update Soon'
-            process = soup.find_all(
-                "div", attrs={"class": "cb-text-inprogress"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-text-inprogress"}) else 'Match Stats will Update Soon'
-            noresult = soup.find_all(
-                "div", attrs={"class": "cb-col cb-col-100 cb-font-18 cb-toss-sts cb-text-abandon"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-col cb-col-100 cb-font-18 cb-toss-sts cb-text-abandon"}) else 'Match Stats will Update Soon'
-            stumps = soup.find_all(
-                "div", attrs={"class": "cb-text-stumps"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-text-stumps"}) else 'Match Stats will Update Soon'
-            lunch = soup.find_all(
-                "div", attrs={"class": "cb-text-lunch"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-text-lunch"}) else 'Match Stats will Update Soon'
-            inningsbreak = soup.find_all(
-                "div", attrs={"class": "cb-text-inningsbreak"})[0].text.strip() if soup.find_all("div", attrs={"class": "cb-text-inningsbreak"}) else 'Match Stats will Update Soon'
-            tea = soup.find_all("div", attrs={"class": "cb-text-tea"})[0].text.strip() if soup.find(
-                "div", attrs={"class": "cb-text-tea"}) else 'Match Stats will Update Soon'
-            rain_break = soup.find_all("div", attrs={"class": "cb-text-rain"})[0].text.strip(
-            ) if soup.find("div", attrs={"class": "cb-text-rain"}) else 'Match Stats will Update Soon'
-            wet_outfield = soup.find_all("div", attrs={"class": "cb-text-wetoutfield"})[0].text.strip(
-            ) if soup.find("div", attrs={"class": "cb-text-wetoutfield"}) else 'Match Stats will Update Soon'
-            match_date_element = soup.find('span', itemprop='startDate')
-            if match_date_element:
-                match_time = match_date_element.get('content')
-                new_dt = match_time.split('+')[0]
-                utc_time = datetime.strptime(new_dt, "%Y-%m-%dT%H:%M:%S")
-                utc_time_utc = utc_time.replace(tzinfo=pytz.UTC)
-                target_timezone = pytz.timezone("Asia/Kolkata")
-                local_time = utc_time_utc.astimezone(target_timezone)
-                formatted_local_time = local_time.strftime(
-                    "Date: %Y-%m-%d - Time: %I:%M:%S %p (Indian Local Time)")
-                match_date = formatted_local_time
-            else:
-                match_date = 'Match Stats will Update Soon'
-            live_score = soup.find(
-                "span", attrs={"class": "cb-font-20 text-bold"}).text.strip() if soup.find("span", attrs={"class": "cb-font-20 text-bold"}) else 'Data Not Found'
-            title = soup.find(
-                "h1", attrs={"class": "cb-nav-hdr cb-font-18 line-ht24"}).text.strip().replace(", Commentary", "") if soup.find("h1", attrs={"class": "cb-nav-hdr cb-font-18 line-ht24"}) else 'Data Not Found'
-            run_rate = 'Match Stats will Update Soon'
-            batter_one = 'Match Stats will Update Soon'
-            batter_two = 'Match Stats will Update Soon'
-            batter_one_run = 'Match Stats will Update Soon'
-            batter_two_run = 'Match Stats will Update Soon'
-            batter_one_ball = 'Match Stats will Update Soon'
-            batter_two_ball = 'Match Stats will Update Soon'
-            batter_one_sr = 'Match Stats will Update Soon'
-            batter_two_sr = 'Match Stats will Update Soon'
-            bowler_one = 'Match Stats will Update Soon'
-            bowler_two = 'Match Stats will Update Soon'
-            bowler_one_over = 'Match Stats will Update Soon'
-            bowler_two_over = 'Match Stats will Update Soon'
-            bowler_one_run = 'Match Stats will Update Soon'
-            bowler_two_run = 'Match Stats will Update Soon'
-            bowler_one_eco = 'Match Stats will Update Soon'
-            bowler_two_eco = 'Match Stats will Update Soon'
-            bowler_one_wicket = 'Match Stats will Update Soon'
-            bowler_two_wicket = 'Match Stats will Update Soon'
+            r = requests.get('https://www.cricbuzz.com/live-cricket-scores/' + id,
+                             headers=headers, timeout=(4, 10))
+            r.raise_for_status()
+        except requests.RequestException:
+            return jsonify({'error': 'Score provider unavailable'}), 502
+        soup = bs(r.content, 'lxml')
+        groups = {}
+
+        def field(tag, classes, index=0, fallback='Data Not Found'):
+            key = (tag, classes)
+            if key not in groups:
+                groups[key] = soup.find_all(tag, class_=classes)
+            nodes = groups[key]
+            return nodes[index].get_text(strip=True) if index < len(nodes) else fallback
+
+        update = field('div', 'cb-col cb-col-100 cb-min-stts cb-text-complete', 0, 'Match Stats will Update Soon')
+        process = field('div', 'cb-text-inprogress', 0, 'Match Stats will Update Soon')
+        noresult = field('div', 'cb-col cb-col-100 cb-font-18 cb-toss-sts cb-text-abandon', 0, 'Match Stats will Update Soon')
+        stumps = field('div', 'cb-text-stumps', 0, 'Match Stats will Update Soon')
+        lunch = field('div', 'cb-text-lunch', 0, 'Match Stats will Update Soon')
+        inningsbreak = field('div', 'cb-text-inningsbreak', 0, 'Match Stats will Update Soon')
+        tea = field('div', 'cb-text-tea', 0, 'Match Stats will Update Soon')
+        rain_break = field('div', 'cb-text-rain', 0, 'Match Stats will Update Soon')
+        wet_outfield = field('div', 'cb-text-wetoutfield', 0, 'Match Stats will Update Soon')
+        match_date = match_date_text(soup)
+        live_score = field('span', 'cb-font-20 text-bold', 0)
+        title = field('h1', 'cb-nav-hdr cb-font-18 line-ht24', 0).replace(', Commentary', '')
+        run_rate = field('span', 'cb-font-12 cb-text-gray', 0).replace('CRR:\xa0', '')
+        batter_one = field('div', 'cb-col cb-col-50', 1)
+        batter_two = field('div', 'cb-col cb-col-50', 2)
+        batter_one_run = field('div', 'cb-col cb-col-10 ab text-right', 0)
+        batter_two_run = field('div', 'cb-col cb-col-10 ab text-right', 2)
+        batter_one_ball = field('div', 'cb-col cb-col-10 ab text-right', 1)
+        batter_two_ball = field('div', 'cb-col cb-col-10 ab text-right', 3)
+        batter_one_sr = field('div', 'cb-col cb-col-14 ab text-right', 0)
+        batter_two_sr = field('div', 'cb-col cb-col-14 ab text-right', 1)
+        bowler_one = field('div', 'cb-col cb-col-50', 4)
+        bowler_two = field('div', 'cb-col cb-col-50', 5)
+        bowler_one_over = field('div', 'cb-col cb-col-10 text-right', 4)
+        bowler_two_over = field('div', 'cb-col cb-col-10 text-right', 6)
+        bowler_one_run = field('div', 'cb-col cb-col-10 text-right', 5)
+        bowler_two_run = field('div', 'cb-col cb-col-10 text-right', 7)
+        bowler_one_eco = field('div', 'cb-col cb-col-14 text-right', 2)
+        bowler_two_eco = field('div', 'cb-col cb-col-14 text-right', 3)
+        bowler_one_wicket = field('div', 'cb-col cb-col-8 text-right', 5)
+        bowler_two_wicket = field('div', 'cb-col cb-col-8 text-right', 7)
         if (update != 'Match Stats will Update Soon'):
             status = update
         elif (process != 'Match Stats will Update Soon'):
@@ -253,8 +177,7 @@ def score():
 
 @app.route('/score/live', methods=['GET'])
 def live():
-    get_id = request.args.get('id')
-    id = escape(get_id)
+    id = (request.args.get('id') or '').strip()
     if id:
         session_object = requests.Session()
         r = session_object.get(
