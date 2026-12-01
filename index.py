@@ -52,6 +52,8 @@ def match_date_text(soup):
 @app.route('/score', methods=['GET'])
 def score():
     id = (request.args.get('id') or '').strip()
+    if not id:
+        return jsonify({'error': 'Match id is required'}), 400
     if id:
         try:
             r = requests.get('https://www.cricbuzz.com/live-cricket-scores/' + id,
@@ -178,10 +180,15 @@ def score():
 @app.route('/score/live', methods=['GET'])
 def live():
     id = (request.args.get('id') or '').strip()
+    if not id:
+        return jsonify({'error': 'Match id is required'}), 400
     if id:
-        session_object = requests.Session()
-        r = session_object.get(
-            'https://www.cricbuzz.com/live-cricket-scores/' + id, headers=headers)
+        try:
+            r = requests.get('https://www.cricbuzz.com/live-cricket-scores/' + id,
+                             headers=headers, timeout=(4, 10))
+            r.raise_for_status()
+        except requests.RequestException:
+            return jsonify({'error': 'Score provider unavailable'}), 502
         soup = bs(r.content, 'lxml')
         try:
             update = soup.find_all(
@@ -419,7 +426,7 @@ def invalid_route(e):
         "bowlertwowickers": 'Data not Found',
         "bowlertwoeconomy": 'Data not Found',
 
-    })
+    }), 404
 
 
 @app.errorhandler(500)
@@ -448,7 +455,7 @@ def invalid_route(e):
         "bowlertwowickers": 'Data not Found',
         "bowlertwoeconomy": 'Data not Found',
 
-    })
+    }), 500
 
 
 if __name__ == '__main__':
@@ -457,3 +464,4 @@ if __name__ == '__main__':
     #    host="0.0.0.0",
     #    port=int("5000")
     # )
+
